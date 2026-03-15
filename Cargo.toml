@@ -1,0 +1,10 @@
+[package]
+name = "game-warz"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4.5.32", features = ["derive"] }
+crossterm = "0.28.1"
+rand = { version = "0.8.5", features = ["std", "std_rng"] }
+ratatui = "0.29.0"
