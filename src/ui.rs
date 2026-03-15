@@ -96,6 +96,7 @@ fn run_event_loop(
                 KeyCode::Backspace | KeyCode::Delete => {
                     app.undo();
                 }
+                KeyCode::Esc => app.skip(),
                 KeyCode::Char('q') => return Ok(()),
                 _ => {}
             }
@@ -223,18 +224,18 @@ fn render_matchup(
     let status_message = match view.selected_side {
         Some(Side::Left) => {
             format!(
-                "Comparisons: {}    Selected left    Backspace/Delete undo    q quit",
+                "Comparisons: {}    Selected left    Esc skip    Backspace/Delete undo    q quit",
                 view.comparisons
             )
         }
         Some(Side::Right) => {
             format!(
-                "Comparisons: {}    Selected right    Backspace/Delete undo    q quit",
+                "Comparisons: {}    Selected right    Esc skip    Backspace/Delete undo    q quit",
                 view.comparisons
             )
         }
         None => format!(
-            "Comparisons: {}    <- choose left    -> choose right    Backspace/Delete undo    q quit",
+            "Comparisons: {}    <- choose left    -> choose right    Esc skip    Backspace/Delete undo    q quit",
             view.comparisons
         ),
     };

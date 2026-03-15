@@ -10,6 +10,7 @@ You provide a text file with one item per line. The app then shows two items sid
 - Uses Elo to maintain a live ranking as you make pairwise choices
 - Displays items in a split-screen terminal UI built with `ratatui`
 - Lets you choose the left or right item with the arrow keys
+- Lets you skip a matchup with `Esc`
 - Supports undo with `Backspace` or `Delete`
 - Shows a running comparison counter while you rank
 - Prints final output as `#. item (rating)` when you quit
@@ -49,6 +50,7 @@ cargo build
 
 - `Left Arrow` - choose the item on the left
 - `Right Arrow` - choose the item on the right
+- `Esc` - skip the current matchup and move on
 - `Backspace` or `Delete` - undo the previous choice
 - `q` - quit and print the current rankings
 

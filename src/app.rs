@@ -145,6 +145,11 @@ impl AppState {
         self.current_matchup = self.next_matchup();
     }
 
+    /// Skips the current matchup without changing Elo, history, or comparison count.
+    pub fn skip(&mut self) {
+        self.current_matchup = self.next_matchup();
+    }
+
     /// Restores the most recent decision if one exists.
     pub fn undo(&mut self) -> bool {
         let Some(record) = self.history.pop() else {
@@ -291,6 +296,25 @@ mod tests {
         let rankings = app.final_rankings();
         for window in rankings.windows(2) {
             assert!(window[0].rating >= window[1].rating);
+        }
+    }
+
+    /// Confirms that skipping advances without affecting comparisons or ratings.
+    #[test]
+    fn skip_advances_without_changing_rankings() {
+        let mut app = AppState::with_rng_seed(sample_items(), 17);
+        let before_rankings = app.final_rankings();
+        let before_comparisons = app.comparisons();
+
+        app.skip();
+
+        assert_eq!(app.comparisons(), before_comparisons);
+        let after_rankings = app.final_rankings();
+        assert_eq!(after_rankings.len(), before_rankings.len());
+        for (before, after) in before_rankings.iter().zip(after_rankings.iter()) {
+            assert_eq!(before.id, after.id);
+            assert_eq!(before.rating, after.rating);
+            assert_eq!(before.appearances, after.appearances);
         }
     }
 }
