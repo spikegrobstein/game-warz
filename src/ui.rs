@@ -24,6 +24,21 @@ const ANIMATION_FRAMES: [u16; 3] = [64, 82, 100];
 /// Delay between animation frames after the user makes a selection.
 const ANIMATION_FRAME_DELAY: Duration = Duration::from_millis(25);
 
+/// Delay between frames for the skip feedback animation.
+const SKIP_FRAME_DELAY: Duration = Duration::from_millis(40);
+
+/// Width presets used for the skip feedback pulse.
+const SKIP_FRAMES: [u16; 3] = [48, 52, 50];
+
+/// Kind of transient feedback currently being rendered.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FeedbackKind {
+    /// Indicates that the left or right item was selected.
+    Choice,
+    /// Indicates that the current matchup was skipped.
+    Skip,
+}
+
 /// Snapshot of the current matchup used for transient selection feedback.
 struct SelectionFeedback {
     /// Name shown in the left pane during the animation.
@@ -31,9 +46,11 @@ struct SelectionFeedback {
     /// Name shown in the right pane during the animation.
     right_name: String,
     /// Side chosen by the user.
-    selected_side: Side,
+    selected_side: Option<Side>,
     /// Number of comparisons already completed before this choice is applied.
     comparisons: u64,
+    /// Type of visual feedback being shown.
+    kind: FeedbackKind,
 }
 
 /// Data needed to render either the normal matchup screen or an animated selection frame.
@@ -48,6 +65,8 @@ struct MatchupView<'a> {
     selected_side: Option<Side>,
     /// Comparison count shown in the footer.
     comparisons: u64,
+    /// Type of visual feedback being shown, if any.
+    feedback_kind: Option<FeedbackKind>,
 }
 
 /// Runs the interactive terminal UI until the user quits.
@@ -96,7 +115,10 @@ fn run_event_loop(
                 KeyCode::Backspace | KeyCode::Delete => {
                     app.undo();
                 }
-                KeyCode::Esc => app.skip(),
+                KeyCode::Esc => {
+                    animate_skip(terminal, app)?;
+                    app.skip();
+                }
                 KeyCode::Char('q') => return Ok(()),
                 _ => {}
             }
@@ -113,13 +135,35 @@ fn animate_choice(
     let feedback = SelectionFeedback {
         left_name: app.left_entry().name.clone(),
         right_name: app.right_entry().name.clone(),
-        selected_side,
+        selected_side: Some(selected_side),
         comparisons: app.comparisons(),
+        kind: FeedbackKind::Choice,
     };
 
     for fill_percentage in ANIMATION_FRAMES {
         terminal.draw(|frame| render_selection_feedback(frame, &feedback, fill_percentage))?;
         std::thread::sleep(ANIMATION_FRAME_DELAY);
+    }
+
+    Ok(())
+}
+
+/// Plays a short pulse to show that the current matchup was skipped.
+fn animate_skip(
+    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    app: &AppState,
+) -> Result<(), Box<dyn Error>> {
+    let feedback = SelectionFeedback {
+        left_name: app.left_entry().name.clone(),
+        right_name: app.right_entry().name.clone(),
+        selected_side: None,
+        comparisons: app.comparisons(),
+        kind: FeedbackKind::Skip,
+    };
+
+    for fill_percentage in SKIP_FRAMES {
+        terminal.draw(|frame| render_selection_feedback(frame, &feedback, fill_percentage))?;
+        std::thread::sleep(SKIP_FRAME_DELAY);
     }
 
     Ok(())
@@ -142,6 +186,7 @@ fn render(frame: &mut ratatui::Frame<'_>, app: &AppState) {
             selected_fill_percentage: 50,
             selected_side: None,
             comparisons: app.comparisons(),
+            feedback_kind: None,
         },
     );
 }
@@ -165,8 +210,12 @@ fn render_selection_feedback(
             left_name: &feedback.left_name,
             right_name: &feedback.right_name,
             selected_fill_percentage: fill_percentage,
-            selected_side: Some(feedback.selected_side),
-            comparisons: feedback.comparisons + 1,
+            selected_side: feedback.selected_side,
+            comparisons: match feedback.kind {
+                FeedbackKind::Choice => feedback.comparisons + 1,
+                FeedbackKind::Skip => feedback.comparisons,
+            },
+            feedback_kind: Some(feedback.kind),
         },
     );
 }
@@ -190,6 +239,8 @@ fn render_matchup(
         None => (50, 50),
     };
 
+    let (left_style, right_style) = pane_styles(view.selected_side, view.feedback_kind);
+
     let columns = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
@@ -197,9 +248,6 @@ fn render_matchup(
             Constraint::Percentage(right_percentage),
         ])
         .split(body_area);
-
-    let left_style = pane_style();
-    let right_style = pane_style();
 
     let left = Paragraph::new(Text::from(view.left_name))
         .block(
@@ -234,10 +282,16 @@ fn render_matchup(
                 view.comparisons
             )
         }
-        None => format!(
-            "Comparisons: {}    <- choose left    -> choose right    Esc skip    Backspace/Delete undo    q quit",
-            view.comparisons
-        ),
+        None => match view.feedback_kind {
+            Some(FeedbackKind::Skip) => format!(
+                "Comparisons: {}    Skipped matchup    <- choose left    -> choose right    q quit",
+                view.comparisons
+            ),
+            _ => format!(
+                "Comparisons: {}    <- choose left    -> choose right    Esc skip    Backspace/Delete undo    q quit",
+                view.comparisons
+            ),
+        },
     };
 
     let status = Paragraph::new(vec![Line::from(status_message)])
@@ -248,7 +302,15 @@ fn render_matchup(
     frame.render_widget(status, footer_area);
 }
 
-/// Returns the shared pane style used during normal rendering and animation.
-fn pane_style() -> Style {
-    Style::default().add_modifier(Modifier::BOLD)
+/// Returns pane styles for the current neutral or transient feedback state.
+fn pane_styles(selected_side: Option<Side>, feedback_kind: Option<FeedbackKind>) -> (Style, Style) {
+    let base_style = Style::default().add_modifier(Modifier::BOLD);
+    let dim_style = Style::default().add_modifier(Modifier::DIM);
+
+    match (selected_side, feedback_kind) {
+        (Some(Side::Left), Some(FeedbackKind::Choice)) => (base_style, dim_style),
+        (Some(Side::Right), Some(FeedbackKind::Choice)) => (dim_style, base_style),
+        (None, Some(FeedbackKind::Skip)) => (dim_style, dim_style),
+        _ => (base_style, base_style),
+    }
 }

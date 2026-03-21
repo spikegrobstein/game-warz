@@ -3,7 +3,7 @@
 use rand::prelude::{Rng, SeedableRng, StdRng};
 use rand::seq::SliceRandom;
 
-use crate::elo::{INITIAL_RATING, update_ratings};
+use crate::elo::update_ratings;
 use crate::items::Item;
 
 /// A rankable item together with its current Elo-related session state.
@@ -69,7 +69,7 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Creates a new ranking session with initial Elo values and a first matchup.
+    /// Creates a new ranking session with imported Elo values and a first matchup.
     pub fn new(items: Vec<Item>) -> Self {
         Self::with_rng_seed(items, rand::random())
     }
@@ -81,7 +81,7 @@ impl AppState {
             .map(|item| Entry {
                 id: item.id,
                 name: item.name,
-                rating: INITIAL_RATING,
+                rating: item.initial_rating,
                 appearances: 0,
             })
             .collect::<Vec<_>>();
@@ -234,16 +234,45 @@ mod tests {
             Item {
                 id: 0,
                 name: "alpha".to_owned(),
+                initial_rating: 1500.0,
             },
             Item {
                 id: 1,
                 name: "beta".to_owned(),
+                initial_rating: 1500.0,
             },
             Item {
                 id: 2,
                 name: "gamma".to_owned(),
+                initial_rating: 1500.0,
             },
         ]
+    }
+
+    /// Confirms that imported starting ratings are preserved for a resumed session.
+    #[test]
+    fn preserves_imported_initial_ratings() {
+        let items = vec![
+            Item {
+                id: 0,
+                name: "alpha".to_owned(),
+                initial_rating: 1610.0,
+            },
+            Item {
+                id: 1,
+                name: "beta".to_owned(),
+                initial_rating: 1420.0,
+            },
+        ];
+
+        let app = AppState::with_rng_seed(items, 3);
+        let rankings = app.final_rankings();
+
+        assert_eq!(rankings[0].name, "alpha");
+        assert_eq!(rankings[0].rating, 1610.0);
+        assert_eq!(rankings[1].name, "beta");
+        assert_eq!(rankings[1].rating, 1420.0);
+        assert_eq!(app.comparisons(), 0);
     }
 
     /// Confirms that making and undoing a choice updates the comparison counter correctly.

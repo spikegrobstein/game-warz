@@ -4,9 +4,11 @@
 
 You provide a text file with one item per line. The app then shows two items side by side, you pick the winner with the arrow keys, and the rankings keep updating until you quit. When you exit, the program prints the current full ranking in descending Elo order.
 
+You can also feed the app one of its own prior outputs to resume from those saved Elo ratings. Each new run starts its on-screen comparison counter from zero.
+
 ## What It Does
 
-- Loads a plain text file of items, one per non-empty line
+- Loads either a plain text file of items or a previous ranking export
 - Uses Elo to maintain a live ranking as you make pairwise choices
 - Displays items in a split-screen terminal UI built with `ratatui`
 - Lets you choose the left or right item with the arrow keys
@@ -30,6 +32,16 @@ Outer Wilds
 ```
 
 Blank lines are ignored. Duplicate names are allowed and are treated as separate entries.
+
+You can also resume from a previously exported ranking file in this format:
+
+```text
+1. Outer Wilds (1534)
+2. Hades (1518)
+3. Portal 2 (1499)
+```
+
+When you load a ranking export, the item names and rounded Elo ratings are imported as the new starting state for the session.
 
 ## Running It
 
